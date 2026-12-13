@@ -1,3 +1,15 @@
+import re
+
+
+def parse_paise(value):
+    if not isinstance(value, str) or not re.fullmatch(r"[0-9]+\.[0-9]{2}", value):
+        raise ValueError("amount")
+    paise = int(value.replace(".", ""))
+    if paise <= 0:
+        raise ValueError("amount")
+    return paise
+
+
 def to_float(value):
     if isinstance(value, str):
         value = value.strip().replace("Rs", "").replace("₹", "")

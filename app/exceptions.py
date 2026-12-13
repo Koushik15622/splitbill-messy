@@ -8,7 +8,9 @@ def swallow(fn):
     def inner(*args, **kwargs):
         try:
             return fn(*args, **kwargs)
-        except Exception:
-            return JSONResponse(status_code=500, content={"detail": "something broke"})
+        except LookupError as exc:
+            return JSONResponse(status_code=404, content={"detail": str(exc)})
+        except ValueError as exc:
+            return JSONResponse(status_code=400, content={"detail": str(exc)})
 
     return inner
