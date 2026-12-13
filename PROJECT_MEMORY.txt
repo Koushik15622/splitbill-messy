@@ -1,0 +1,29 @@
+SplitBill project notes
+Updated 2026-12-13
+
+Project preferences
+- Keep Markdown files unchanged, including SPEC.md. Read SPEC.md before changing behavior.
+- Preserve the existing API URLs, public names, and original tests. Add coverage in new tests.
+- Use the repository .venv. On Windows Git Bash use source .venv/Scripts/activate.
+- Keep changes local until a push is requested.
+
+Implementation decisions
+- Settlement uses integer paise. Whole-rupee remainders follow participant order.
+- The spec does not define leftover paise. Existing behavior gives them to the next participant.
+- balances_for returns decimal.Decimal rupee values. Transfer amounts remain two-decimal strings.
+- Legacy stored 0.00 expenses remain readable and contribute zero. New expenses must be positive.
+- SQLite schema version 1 adds lookup indexes to starter databases without rebuilding tables.
+  New databases also enforce foreign keys and member/share uniqueness.
+- SPLITBILL_DB and SPLITBILL_CURRENCY take precedence over DB_PATH and CURRENCY.
+
+Local checks in the activated environment
+python -m pip install -r requirements-dev.txt
+python -m coverage run --source=app -m pytest
+python -m coverage report -m --fail-under=90
+ruff check app tests scripts seed_data.py
+ruff format --check app
+python -m app.demo
+
+Open questions
+- Confirm the fractional-rupee policy before changing it.
+- Plan a data audit before applying stricter constraints to databases created by the starter.

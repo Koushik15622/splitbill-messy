@@ -1,71 +1,50 @@
 from fastapi import APIRouter
-from fastapi.responses import JSONResponse
 
-from app.currency_utils import parse_paise
-from app.db import get_group, insert_expense, list_expenses
-from app.exceptions import swallow
-from app.models import expense_payload
+from app.db import insert_expense, list_expenses
+from app.exceptions import InvalidExpense, swallow
+from app.models import Expense, ExpenseCreate, Settlement, Summary, expense_payload
 from app.notifications import format_summary
+from app.routes_groups import require_group
 from app.settlement_engine import settle
 
-router = APIRouter()
+router = APIRouter(responses={404: {"description": "Missing group"}})
 
 
-def _check_expense(payload, members):
-    if not isinstance(payload, dict):
-        raise ValueError("body")
-    payer = payload.get("payer")
-    if not isinstance(payer, str) or not payer.strip():
-        raise ValueError("payer")
-    if payer not in members:
-        raise ValueError("payer")
-    amount = payload.get("amount")
-    parse_paise(amount)
-    description = payload.get("description")
-    if not isinstance(description, str):
-        raise ValueError("description")
-    chosen = payload.get("participants", members)
-    if not isinstance(chosen, list) or len(chosen) == 0:
-        raise ValueError("participants")
-    cleaned = []
-    for person in chosen:
-        if not isinstance(person, str) or person not in members:
-            raise ValueError("participant")
-        if person in cleaned:
-            raise ValueError("duplicate")
-        cleaned.append(person)
-    return payer, amount, description, cleaned
+def _check_expense(payload: ExpenseCreate, members: list[str]) -> list[str]:
+    known = set(members)
+    if payload.payer not in known:
+        raise InvalidExpense("payer")
+    chosen = payload.participants or members
+    if not known.issuperset(chosen):
+        raise InvalidExpense("participant")
+    return chosen
 
 
-@router.post("/groups/{group_id}/expenses")
+@router.post(
+    "/groups/{group_id}/expenses",
+    status_code=201,
+    response_model=Expense,
+    responses={400: {"description": "Unknown payer or participant"}},
+)
 @swallow
-def post_expense(group_id: int, payload: dict):
-    group = get_group(group_id)
-    if group is None:
-        raise LookupError("missing")
-    payer, amount, description, participants = _check_expense(payload, group["participants"])
-    expense_id = insert_expense(group_id, payer, amount, description, participants)
-    return JSONResponse(
-        status_code=201,
-        content=expense_payload(expense_id, payer, amount, description, participants),
-    )
+def post_expense(group_id: int, payload: ExpenseCreate):
+    group = require_group(group_id)
+    participants = _check_expense(payload, group["participants"])
+    fields = (payload.payer, payload.amount, payload.description, participants)
+    expense_id = insert_expense(group_id, *fields)
+    return expense_payload(expense_id, *fields)
 
 
-@router.get("/groups/{group_id}/settlement")
+@router.get("/groups/{group_id}/settlement", response_model=Settlement)
 @swallow
 def read_settlement(group_id: int):
-    group = get_group(group_id)
-    if group is None:
-        raise LookupError("missing")
-    expenses = list_expenses(group_id)
-    return JSONResponse(content={"transfers": settle(expenses, group["participants"])})
+    group = require_group(group_id)
+    return {"transfers": settle(list_expenses(group_id), group["participants"])}
 
 
-@router.get("/groups/{group_id}/summary")
+@router.get("/groups/{group_id}/summary", response_model=Summary)
 @swallow
 def read_summary(group_id: int):
-    group = get_group(group_id)
-    if group is None:
-        raise LookupError("missing")
+    group = require_group(group_id)
     transfers = settle(list_expenses(group_id), group["participants"])
-    return JSONResponse(content={"summary": format_summary(group["name"], transfers)})
+    return {"summary": format_summary(group["name"], transfers)}

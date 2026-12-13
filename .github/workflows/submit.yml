@@ -35,6 +35,7 @@ jobs:
           PY
 
       - name: Ask the baseline checker to score it
+        id: dispatch
         env:
           GH_TOKEN: ${{ secrets.SCORE_DISPATCH_TOKEN }}
           FORK_URL: ${{ steps.request.outputs.fork_url }}
@@ -48,9 +49,15 @@ jobs:
             -f event_type=score-fork \
             -f "client_payload[fork_url]=$FORK_URL" \
             -f "client_payload[city]=$CITY"
+          echo "sent=true" >> "$GITHUB_OUTPUT"
 
       - name: Reply on the issue
         env:
           GH_TOKEN: ${{ github.token }}
+          SENT: ${{ steps.dispatch.outputs.sent }}
         run: |
-          gh issue comment "${{ github.event.issue.number }}" --body "Received. The checker scores this fork from the private baseline. Refresh the leaderboard in a few minutes."
+          message="Submission recorded. Automatic scoring is unavailable."
+          if [ "$SENT" = "true" ]; then
+            message="Sent to the checker. Refresh the leaderboard in a few minutes."
+          fi
+          gh issue comment "${{ github.event.issue.number }}" --body "$message"

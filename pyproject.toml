@@ -14,8 +14,10 @@ testpaths = ["tests"]
 pythonpath = ["."]
 
 [tool.ruff]
-line-length = 120
+line-length = 100
 
 [tool.ruff.lint]
-select = ["F"]
-ignore = ["F401"]
+select = ["F", "E9", "E501", "I", "C901"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 8

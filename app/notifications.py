@@ -1,11 +1,11 @@
-import os
+from app.config import currency_label
 
 
 def format_summary(group_name, transfers):
-    currency = os.getenv("CURRENCY", "Rs")
     if not transfers:
-        return group_name + " is settled"
-    bits = [group_name]
+        return f"{group_name} is settled"
+    currency = currency_label()
+    lines = [group_name]
     for transfer in transfers:
-        bits.append(transfer["from"] + " pays " + transfer["to"] + " " + currency + " " + transfer["amount"])
-    return " | ".join(bits)
+        lines.append(f"{transfer['from']} pays {transfer['to']} {currency} {transfer['amount']}")
+    return " | ".join(lines)

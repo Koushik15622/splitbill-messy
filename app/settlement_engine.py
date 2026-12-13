@@ -1,10 +1,15 @@
-from app.currency_utils import parse_paise
+from decimal import Decimal
+
+from app.currency_utils import format_paise, parse_paise
 from app.models import transfer_payload
 
 
 def _balances_in_paise(expenses, members):
     balances = {member: 0 for member in members}
     for expense in expenses:
+        # The starter rounded some sub-paise expenses down to zero in storage.
+        if expense["amount"] == "0.00":
+            continue
         amount = parse_paise(expense["amount"])
         participants = expense["participants"] or list(members)
         rupees, paise = divmod(amount, 100)
@@ -18,7 +23,8 @@ def _balances_in_paise(expenses, members):
 
 
 def balances_for(expenses, members):
-    return {name: value / 100 for name, value in _balances_in_paise(expenses, members).items()}
+    balances = _balances_in_paise(expenses, members)
+    return {name: Decimal(format_paise(value)) for name, value in balances.items()}
 
 
 def settle(expenses, members):
@@ -32,8 +38,7 @@ def settle(expenses, members):
         owed, debtor = debtors[i]
         due, creditor = creditors[j]
         paid = min(owed, due)
-        rupees, paise = divmod(paid, 100)
-        transfers.append(transfer_payload(debtor, creditor, f"{rupees}.{paise:02d}"))
+        transfers.append(transfer_payload(debtor, creditor, format_paise(paid)))
         owed -= paid
         due -= paid
         debtors[i] = (owed, debtor)

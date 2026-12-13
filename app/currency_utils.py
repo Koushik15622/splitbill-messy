@@ -1,8 +1,16 @@
 import re
 
+AMOUNT_PATTERN = r"^[0-9]+\.[0-9]{2}$"
 
-def parse_paise(value):
-    if not isinstance(value, str) or not re.fullmatch(r"[0-9]+\.[0-9]{2}", value):
+
+def format_paise(value: int) -> str:
+    rupees, paise = divmod(abs(value), 100)
+    sign = "-" if value < 0 else ""
+    return f"{sign}{rupees}.{paise:02d}"
+
+
+def parse_paise(value: str) -> int:
+    if not isinstance(value, str) or not re.fullmatch(AMOUNT_PATTERN, value):
         raise ValueError("amount")
     paise = int(value.replace(".", ""))
     if paise <= 0:

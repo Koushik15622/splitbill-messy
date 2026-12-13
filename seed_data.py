@@ -1,6 +1,4 @@
-"""Load the Friday dinner sample and print the settlement the app produces."""
-
-import os
+"""Add a new group with two dinners that use different participant orders."""
 
 from fastapi.testclient import TestClient
 
@@ -8,34 +6,23 @@ from app.main import create_app
 
 
 def load(client: TestClient) -> int:
-    created = client.post(
-        "/groups",
-        json={"name": "Friday dinner", "participants": ["Dev", "Rhea", "Asha"]},
-    )
-    group_id = created.json()["id"]
-    client.post(
-        f"/groups/{group_id}/expenses",
-        json={
-            "payer": "Asha",
-            "amount": "100.00",
-            "description": "dinner",
-            "participants": ["Asha", "Dev", "Rhea"],
-        },
-    )
-    client.post(
-        f"/groups/{group_id}/expenses",
-        json={
-            "payer": "Asha",
-            "amount": "100.00",
-            "description": "dinner",
-            "participants": ["Dev", "Rhea", "Asha"],
-        },
-    )
+    members = ["Dev", "Rhea", "Asha"]
+    created = client.post("/groups", json={"name": "Friday dinner", "participants": members})
+    group_id = created.raise_for_status().json()["id"]
+    for participants in (["Asha", "Dev", "Rhea"], members):
+        client.post(
+            f"/groups/{group_id}/expenses",
+            json={
+                "payer": "Asha",
+                "amount": "100.00",
+                "description": "dinner",
+                "participants": participants,
+            },
+        ).raise_for_status()
     return group_id
 
 
 if __name__ == "__main__":
-    os.environ.setdefault("SPLITBILL_DB", "splitbill.db")
     with TestClient(create_app()) as client:
         group_id = load(client)
-        print(client.get(f"/groups/{group_id}/summary").json()["summary"])
+        print(client.get(f"/groups/{group_id}/summary").raise_for_status().json()["summary"])
